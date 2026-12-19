@@ -1,0 +1,48 @@
+name: Build Hyland Point for Raspberry Pi 5 (Batocera ARM64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-rpi5:
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Scarica i file del progetto
+        uses: actions/checkout@v4
+
+      - name: Installa strumenti di compilazione ARM64 (DRM / OpenGL ES 3.0/3.1)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build git \
+            libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev \
+            libudev-dev libatomic1
+
+      - name: Configura CMake per Raspberry Pi 5
+        run: |
+          cmake -S . -B build_rpi5 -G Ninja \
+            -DRPI5_ES31=ON \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compila hyland_point (ARM64)
+        run: cmake --build build_rpi5 -j$(nproc)
+
+      - name: Esegui smoke test ARM64
+        run: ./build_rpi5/hyland_point --smoke-test
+
+      - name: Prepara pacchetto pronto per Batocera
+        run: |
+          mkdir -p dist/hyland_point
+          cp build_rpi5/hyland_point dist/hyland_point/hyland_point
+          chmod +x dist/hyland_point/hyland_point
+          cp batocera/HylandPoint.sh dist/HylandPoint.sh
+          chmod +x dist/HylandPoint.sh
+
+      - name: Carica pacchetto scaricabile
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyland_point-batocera-rpi5
+          path: dist/
